@@ -1,0 +1,28 @@
+project_id = "qegevcrkmzmxisifybxe"
+
+[functions.create-order]
+verify_jwt = false
+
+[functions.upload-payment-proof]
+verify_jwt = false
+
+[functions.get-payment-proof-url]
+verify_jwt = true
+
+[functions.process-notifications]
+verify_jwt = false
+
+[functions.telegram-webhook]
+verify_jwt = false
+
+[functions.admin-link-code]
+verify_jwt = true
+
+[functions.admin-manage-admins]
+verify_jwt = true
+
+[functions.contact-submit]
+verify_jwt = false
+
+[functions.register-customer]
+verify_jwt = false

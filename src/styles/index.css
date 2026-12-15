@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #FAF7F2;
+  --color-ivory-deep: #F4EFE6;
+  --color-beige: #EFE9DF;
+  --color-sand: #E2D9C8;
+  --color-sage: #5F7464;
+  --color-sage-light: #7A917F;
+  --color-olive: #4A5D4E;
+  --color-forest: #2F3B31;
+  --color-charcoal: #232B24;
+  --color-muted: #646D65;
+  --color-bronze: #B08D57;
+  --color-danger: #9B3B3B;
+  --color-warning: #A66E24;
+  --color-success: #2F6B48;
+
+  --font-sans: "Cairo", "Tajawal", system-ui, -apple-system, sans-serif;
+  --font-display: "Amiri", "Cairo", Georgia, serif;
+}
+
+@layer base {
+  html {
+    direction: rtl;
+    font-family: var(--font-sans);
+    background-color: var(--color-ivory);
+    color: var(--color-charcoal);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-ivory);
+    color: var(--color-charcoal);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  input, textarea, select, button {
+    font-family: var(--font-sans);
+  }
+}
+
+.sola-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .sola-container {
+    padding-inline: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sola-container {
+    padding-inline: 2rem;
+  }
+}

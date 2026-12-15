@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environment variables (NEVER commit secrets or local env)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs and caches
+*.log
+npm-debug.log*
+.vite/
+coverage/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+
+# Supabase local temp
+supabase/.temp/
+supabase/.branches/
