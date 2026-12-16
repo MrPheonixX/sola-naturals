@@ -20,11 +20,12 @@ import { StaticContentPage } from './pages/public/StaticContentPage';
 import { CartPage } from './pages/shop/CartPage';
 import { CheckoutPage } from './pages/shop/CheckoutPage';
 import { OrderConfirmationPage } from './pages/shop/OrderConfirmationPage';
-
+import { ThemeProvider } from './contexts/ThemeContext';
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <AuthProvider>
+ <BrowserRouter>
+   <ThemeProvider>
+     <AuthProvider>
         <StoreSettingsProvider>
           <CartProvider>
             <StoreLayout>
@@ -118,8 +119,11 @@ export const App: React.FC = () => {
           </CartProvider>
         </StoreSettingsProvider>
       </AuthProvider>
-    </BrowserRouter>
+    </ThemeProvider>
+  </BrowserRouter>
   );
 };
+
+export default App;
 
 export default App;
