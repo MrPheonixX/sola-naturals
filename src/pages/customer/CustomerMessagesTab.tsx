@@ -60,72 +60,106 @@ export const CustomerMessagesTab: React.FC = () => {
   const [messageDraft, setMessageDraft] = useState('');
   const [replyDraft, setReplyDraft] = useState('');
 
-  const loadMessages = useCallback(async () => {
-    if (!user) return;
+const loadMessages = useCallback(async (silent = false) => {
+  if (!user) return;
 
-    setLoading(true);
-    setError(null);
+  if (!silent) setLoading(true);
+  setError(null);
 
-    try {
-      const supabase = getSupabaseClient();
+  try {
+    const supabase = getSupabaseClient();
 
-      // الإدارة ترى جميع الرسائل المشتركة.
-      // العميل يرى الرسائل المرتبطة بحسابه فقط.
-      let messageQuery = (supabase as any)
-        .from('contact_messages')
-        .select('*')
-        .order('created_at', { ascending: false });
+    let messageQuery = (supabase as any)
+      .from('contact_messages')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-      if (!isAdmin) {
-        messageQuery = messageQuery.eq('customer_user_id', user.id);
-      }
-
-      const { data: messageData, error: messageError } =
-        await messageQuery;
-
-      if (messageError) throw messageError;
-
-      const loadedMessages = (messageData ?? []) as ContactMessage[];
-
-      setMessages(loadedMessages);
-
-      const messageIds = loadedMessages.map((item) => item.id);
-
-      if (messageIds.length === 0) {
-        setReplies([]);
-        setSelectedMessageId(null);
-        return;
-      }
-
-      // الإدارة ترى جميع أنواع الردود.
-      // العميل يرى المحادثات الداخلية فقط.
-      let replyQuery = (supabase as any)
-        .from('contact_message_replies')
-        .select('*')
-        .in('contact_message_id', messageIds)
-        .order('created_at', { ascending: true });
-
-      if (!isAdmin) {
-        replyQuery = replyQuery.eq('channel', 'IN_APP');
-      }
-
-      const { data: replyData, error: replyError } =
-        await replyQuery;
-
-      if (replyError) throw replyError;
-
-      setReplies((replyData ?? []) as ContactReply[]);
-    } catch {
-      setError('تعذر تحميل المحادثات. يرجى المحاولة مرة أخرى.');
-    } finally {
-      setLoading(false);
+    if (!isAdmin) {
+      messageQuery = messageQuery.eq('customer_user_id', user.id);
     }
-  }, [user, isAdmin]);
+
+    const { data: messageData, error: messageError } =
+      await messageQuery;
+
+    if (messageError) throw messageError;
+
+    const loadedMessages = (messageData ?? []) as ContactMessage[];
+
+    setMessages(loadedMessages);
+
+    const messageIds = loadedMessages.map((item) => item.id);
+
+    if (messageIds.length === 0) {
+      setReplies([]);
+      setSelectedMessageId(null);
+      return;
+    }
+
+    let replyQuery = (supabase as any)
+      .from('contact_message_replies')
+      .select('*')
+      .in('contact_message_id', messageIds)
+      .order('created_at', { ascending: true });
+
+    if (!isAdmin) {
+      replyQuery = replyQuery.eq('channel', 'IN_APP');
+    }
+
+    const { data: replyData, error: replyError } =
+      await replyQuery;
+
+    if (replyError) throw replyError;
+
+    setReplies((replyData ?? []) as ContactReply[]);
+  } catch {
+    setError('تعذر تحميل المحادثات. يرجى المحاولة مرة أخرى.');
+  } finally {
+    if (!silent) setLoading(false);
+  }
+}, [user, isAdmin]);
 
   useEffect(() => {
     void loadMessages();
   }, [loadMessages]);
+useEffect(() => {
+  if (!user) return;
 
+  const supabase = getSupabaseClient();
+
+  const channel = supabase
+    .channel(`contact-messages-${user.id}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'contact_messages',
+      },
+      () => {
+        void loadMessages(true);
+      },
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'contact_message_replies',
+      },
+      () => {
+        void loadMessages(true);
+      },
+    )
+    .subscribe((status) => {
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        setError('تعذر الاتصال بالتحديث اللحظي. يمكنك استخدام زر تحديث مؤقتًا.');
+      }
+    });
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}, [user, loadMessages]);
   const selectedMessage = useMemo(
     () => messages.find((item) => item.id === selectedMessageId) ?? null,
     [messages, selectedMessageId],
