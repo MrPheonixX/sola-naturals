@@ -63,3 +63,122 @@
     padding-inline: 2rem;
   }
 }
+/* =========================================
+   SOLA NATURALS - DARK THEME
+========================================= */
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  background-color: #171D19;
+  color: #E8EEE9;
+}
+
+html[data-theme='dark'] body {
+  background-color: #171D19;
+  color: #E8EEE9;
+}
+
+/* Main surfaces */
+
+html[data-theme='dark'] [class~="bg-[#FAF7F2]"],
+html[data-theme='dark'] [class~="bg-[#FAF7F2]/95"] {
+  background-color: #171D19 !important;
+}
+
+html[data-theme='dark'] [class~="bg-[#F4EFE6]"],
+html[data-theme='dark'] [class~="bg-[#F4EFE6]/40"],
+html[data-theme='dark'] [class~="bg-[#F4EFE6]/60"],
+html[data-theme='dark'] [class~="bg-[#F4EFE6]/70"] {
+  background-color: #202922 !important;
+}
+
+html[data-theme='dark'] [class~="bg-[#EFE9DF]"],
+html[data-theme='dark'] [class~="bg-[#EFE9DF]/70"],
+html[data-theme='dark'] [class~="bg-[#EFE9DF]/60"] {
+  background-color: #28332B !important;
+}
+
+/* Green surfaces */
+
+html[data-theme='dark'] [class~="bg-[#2F3B31]"] {
+  background-color: #3D5945 !important;
+}
+
+html[data-theme='dark'] [class~="bg-[#5F7464]/15"] {
+  background-color: #35483A !important;
+}
+
+/* Text colors */
+
+html[data-theme='dark'] [class~="text-[#232B24]"] {
+  color: #E8EEE9 !important;
+}
+
+html[data-theme='dark'] [class~="text-[#646D65]"],
+html[data-theme='dark'] [class~="text-[#858B84]"] {
+  color: #B2BDB3 !important;
+}
+
+html[data-theme='dark'] [class~="text-[#5F7464]"],
+html[data-theme='dark'] [class~="text-[#4A5D4E]"],
+html[data-theme='dark'] [class~="text-[#2F3B31]"] {
+  color: #B9CCBA !important;
+}
+
+/* Borders */
+
+html[data-theme='dark'] [class~="border-[#E2D9C8]"] {
+  border-color: #39463D !important;
+}
+
+html[data-theme='dark'] [class~="border-[#5F7464]/40"],
+html[data-theme='dark'] [class~="border-[#5F7464]/35"] {
+  border-color: #536B58 !important;
+}
+
+/* Inputs */
+
+html[data-theme='dark'] input,
+html[data-theme='dark'] textarea,
+html[data-theme='dark'] select {
+  background-color: #202922;
+  color: #E8EEE9;
+  border-color: #39463D;
+}
+
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: #9DA99F;
+}
+
+html[data-theme='dark'] option {
+  background-color: #202922;
+  color: #E8EEE9;
+}
+
+/* Hover states */
+
+html[data-theme='dark'] [class~="hover:bg-[#EFE9DF]"]:hover,
+html[data-theme='dark'] [class~="hover:bg-[#E2D9C8]"]:hover {
+  background-color: #344238 !important;
+}
+
+html[data-theme='dark'] [class~="hover:text-[#232B24]"]:hover {
+  color: #FFFFFF !important;
+}
+
+/* Gold accents */
+
+html[data-theme='dark'] [class~="text-[#B08D57]"] {
+  color: #D2B77E !important;
+}
+
+/* Smooth transition */
+
+html,
+body,
+#root {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
