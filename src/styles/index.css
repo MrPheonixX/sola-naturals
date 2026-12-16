@@ -182,13 +182,61 @@ body,
     background-color 0.25s ease,
     color 0.25s ease;
 }
-/* Dark mode: main navigation links only */
-html[data-theme='dark'] header.sticky nav[aria-label="التنقل الرئيسي"] a,
-html[data-theme='dark'] header.sticky div[class*="lg:hidden"] a {
+/* =========================================
+   DARK THEME - NAVBAR CONTRAST FIX
+========================================= */
+
+html[data-theme='dark'] header.sticky {
+  background-color: #171D19 !important;
+  border-bottom-color: #39463D !important;
+}
+
+/* Announcement bar */
+html[data-theme='dark'] header.sticky > div:first-child {
+  background-color: #3D5945 !important;
+  color: #FFFFFF !important;
+}
+
+/* Store name */
+html[data-theme='dark'] header.sticky a > div > span:first-child {
   color: #E8EEE9 !important;
 }
 
-html[data-theme='dark'] header.sticky nav[aria-label="التنقل الرئيسي"] a:hover,
-html[data-theme='dark'] header.sticky div[class*="lg:hidden"] a:hover {
+/* Main navigation links */
+html[data-theme='dark'] header.sticky nav a {
+  color: #E8EEE9 !important;
+}
+
+html[data-theme='dark'] header.sticky nav a:hover {
   color: #D2B77E !important;
+}
+
+/* Header buttons and icons */
+html[data-theme='dark'] header.sticky button,
+html[data-theme='dark'] header.sticky > div a {
+  color: #E8EEE9;
+}
+
+/* Theme selector */
+html[data-theme='dark'] header.sticky select {
+  color: #E8EEE9 !important;
+}
+
+html[data-theme='dark'] header.sticky select option {
+  background-color: #202922;
+  color: #E8EEE9;
+}
+
+/* Mobile navigation */
+html[data-theme='dark'] header.sticky > div:last-child {
+  background-color: #202922;
+  border-color: #39463D;
+}
+
+html[data-theme='dark'] header.sticky > div:last-child a {
+  color: #E8EEE9 !important;
+}
+
+html[data-theme='dark'] header.sticky > div:last-child a:hover {
+  background-color: #344238 !important;
 }
