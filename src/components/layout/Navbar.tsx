@@ -4,7 +4,7 @@ import { Leaf, Menu, Search, ShieldCheck, ShoppingBag, User, X } from 'lucide-re
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { useStoreSettings } from '../../contexts/StoreSettingsContext';
-
+import { NotificationBell } from './NotificationBell';
 export const Navbar: React.FC = () => {
   const { settings } = useStoreSettings();
   const { totalItems } = useCart();
@@ -99,7 +99,7 @@ export const Navbar: React.FC = () => {
               <span className="hidden sm:inline">لوحة الإدارة</span>
             </Link>
           )}
-
+          <NotificationBell />
           <Link
             to={user ? '/account' : '/login'}
             className="inline-flex items-center gap-1.5 rounded-xl p-2 text-sm text-[#232B24] hover:bg-[#EFE9DF]"
