@@ -192,3 +192,8 @@ html[data-theme='dark'] header.sticky nav[aria-label="التنقل الرئيس�
 html[data-theme='dark'] header.sticky div[class*="lg:hidden"] a:hover {
   color: #D2B77E !important;
 }
+/* Dark theme - Home value cards */
+html[data-theme='dark'] [class~="bg-[#F4EFE6]/50"] {
+  background-color: #283B30 !important;
+  border-color: #536B58 !important;
+}
