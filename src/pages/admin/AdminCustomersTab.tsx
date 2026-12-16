@@ -20,6 +20,7 @@ import type { CustomerProfile } from '../../types/database';
 
 interface ContactMsg {
   id: string;
+  customer_user_id: string | null;
   name: string;
   email: string;
   phone: string | null;
@@ -33,7 +34,9 @@ interface ContactReply {
   id: string;
   contact_message_id: string;
   admin_user_id: string | null;
-  channel: 'EMAIL' | 'WHATSAPP';
+  customer_user_id: string | null;
+  sender_role: 'ADMIN' | 'CUSTOMER';
+  channel: 'EMAIL' | 'WHATSAPP' | 'IN_APP';
   reply: string;
   delivery_status: 'PENDING' | 'SENT' | 'FAILED' | 'MANUAL';
   provider_message_id: string | null;
@@ -43,7 +46,7 @@ interface ContactReply {
 }
 
 type MessageFilter = 'ALL' | 'UNREAD' | 'ACTIVE' | 'ARCHIVED';
-type ReplyChannel = 'EMAIL' | 'WHATSAPP';
+type ReplyChannel = 'EMAIL' | 'WHATSAPP' | 'IN_APP';
 
 const messageStatusLabels: Record<ContactMsg['status'], string> = {
   NEW: 'جديدة',
@@ -89,6 +92,8 @@ function getReplyLink(
   reply: ContactReply,
   message: ContactMsg,
 ): string | null {
+  if (reply.channel === 'IN_APP') return null;
+
   if (reply.channel === 'EMAIL') {
     if (!message.email) return null;
 
@@ -226,7 +231,18 @@ export const AdminCustomersTab: React.FC = () => {
     [replies, selectedMessageId],
   );
 
-  const unreadCount = messages.filter((message) => message.status === 'NEW').length;
+  useEffect(() => {
+    if (selectedMessage) {
+      setReplyChannel(
+        selectedMessage.customer_user_id ? 'IN_APP' : 'EMAIL',
+      );
+    }
+  }, [selectedMessage?.id, selectedMessage?.customer_user_id]);
+
+  const unreadCount = messages.filter(
+    (message) => message.status === 'NEW',
+  ).length;
+
   const archivedCount = messages.filter(
     (message) => message.status === 'ARCHIVED',
   ).length;
@@ -332,6 +348,13 @@ export const AdminCustomersTab: React.FC = () => {
       return;
     }
 
+    if (replyChannel === 'IN_APP' && !selectedMessage.customer_user_id) {
+      setActionError(
+        'هذه الرسالة غير مرتبطة بحساب عميل. استخدم البريد أو واتساب.',
+      );
+      return;
+    }
+
     setBusy(true);
     setActionError(null);
 
@@ -347,14 +370,20 @@ export const AdminCustomersTab: React.FC = () => {
         throw new Error('تعذر تحديد حساب المدير الحالي.');
       }
 
+      const isInApp = replyChannel === 'IN_APP';
+      const now = new Date().toISOString();
+
       const { data, error: insertError } = await (supabase as any)
         .from('contact_message_replies')
         .insert({
           contact_message_id: selectedMessage.id,
           admin_user_id: user.id,
+          customer_user_id: null,
+          sender_role: 'ADMIN',
           channel: replyChannel,
           reply: content,
-          delivery_status: 'PENDING',
+          delivery_status: isInApp ? 'SENT' : 'PENDING',
+          sent_at: isInApp ? now : null,
         })
         .select('*')
         .single();
@@ -363,6 +392,27 @@ export const AdminCustomersTab: React.FC = () => {
 
       setReplies((previous) => [...previous, data as ContactReply]);
       setReplyDraft('');
+
+      if (isInApp) {
+        const { error: statusError } = await supabase
+          .from('contact_messages')
+          .update({ status: 'REPLIED' })
+          .eq('id', selectedMessage.id);
+
+        if (statusError) {
+          setActionError(
+            'تم إرسال الرد داخل المتجر، لكن تعذر تحديث حالة الرسالة.',
+          );
+        } else {
+          setMessages((previous) =>
+            previous.map((message) =>
+              message.id === selectedMessage.id
+                ? { ...message, status: 'REPLIED' }
+                : message,
+            ),
+          );
+        }
+      }
     } catch {
       setActionError('تعذر حفظ الرد في قاعدة البيانات.');
     } finally {
@@ -371,6 +421,8 @@ export const AdminCustomersTab: React.FC = () => {
   };
 
   const confirmReplySent = async (reply: ContactReply) => {
+    if (reply.channel === 'IN_APP') return;
+
     const message = messages.find(
       (item) => item.id === reply.contact_message_id,
     );
@@ -391,6 +443,8 @@ export const AdminCustomersTab: React.FC = () => {
     const finalStatus: ContactReply['delivery_status'] =
       reply.channel === 'EMAIL' ? 'SENT' : 'MANUAL';
 
+    const now = new Date().toISOString();
+
     try {
       const supabase = getSupabaseClient();
 
@@ -398,7 +452,7 @@ export const AdminCustomersTab: React.FC = () => {
         .from('contact_message_replies')
         .update({
           delivery_status: finalStatus,
-          sent_at: new Date().toISOString(),
+          sent_at: now,
         })
         .eq('id', reply.id);
 
@@ -410,7 +464,7 @@ export const AdminCustomersTab: React.FC = () => {
             ? {
                 ...item,
                 delivery_status: finalStatus,
-                sent_at: new Date().toISOString(),
+                sent_at: now,
               }
             : item,
         ),
@@ -425,7 +479,9 @@ export const AdminCustomersTab: React.FC = () => {
         if (!messageError) {
           setMessages((previous) =>
             previous.map((item) =>
-              item.id === message.id ? { ...item, status: 'REPLIED' } : item,
+              item.id === message.id
+                ? { ...item, status: 'REPLIED' }
+                : item,
             ),
           );
         }
@@ -639,6 +695,11 @@ export const AdminCustomersTab: React.FC = () => {
 
                           <p className="mt-1 text-xs text-[#5F7464]">
                             {message.name}
+                            {message.customer_user_id && (
+                              <span className="mr-2 rounded-full bg-[#EEF2EA] px-2 py-0.5 text-[10px] text-[#405343]">
+                                حساب عميل
+                              </span>
+                            )}
                           </p>
                         </div>
 
@@ -655,9 +716,7 @@ export const AdminCustomersTab: React.FC = () => {
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#777E76]">
                         <span>{formatDubaiDateTime(message.created_at)}</span>
-                        <span>
-                          {messageReplies.length} رد
-                        </span>
+                        <span>{messageReplies.length} رد</span>
                       </div>
                     </button>
 
@@ -761,7 +820,9 @@ export const AdminCustomersTab: React.FC = () => {
 
                       <p className="flex items-center gap-2">
                         <Mail className="h-3.5 w-3.5 text-[#71836E]" />
-                        <span dir="ltr">{selectedMessage.email || 'لا يوجد'}</span>
+                        <span dir="ltr">
+                          {selectedMessage.email || 'لا يوجد'}
+                        </span>
                       </p>
 
                       <p className="flex items-center gap-2">
@@ -770,6 +831,13 @@ export const AdminCustomersTab: React.FC = () => {
                           {selectedMessage.phone || 'لا يوجد'}
                         </span>
                       </p>
+
+                      {selectedMessage.customer_user_id && (
+                        <p className="rounded-lg bg-[#EEF2EA] p-2 text-[#405343]">
+                          هذه الرسالة مرتبطة بحساب عميل، ويمكن الرد عليها داخل
+                          المتجر.
+                        </p>
+                      )}
 
                       <p className="flex items-center gap-2 text-[#777E76]">
                         <Clock className="h-3.5 w-3.5" />
@@ -803,16 +871,28 @@ export const AdminCustomersTab: React.FC = () => {
                       selectedReplies.map((reply) => {
                         const replyLink = getReplyLink(reply, selectedMessage);
 
+                        let replyTitle = 'رد عبر البريد الإلكتروني';
+
+                        if (reply.sender_role === 'CUSTOMER') {
+                          replyTitle = 'رد العميل داخل المتجر';
+                        } else if (reply.channel === 'IN_APP') {
+                          replyTitle = 'رد الإدارة داخل المتجر';
+                        } else if (reply.channel === 'WHATSAPP') {
+                          replyTitle = 'رد عبر واتساب';
+                        }
+
                         return (
                           <div
                             key={reply.id}
-                            className="space-y-3 rounded-xl border border-[#E2D9C8] bg-white p-4"
+                            className={`space-y-3 rounded-xl border p-4 ${
+                              reply.sender_role === 'CUSTOMER'
+                                ? 'border-amber-200 bg-amber-50/50'
+                                : 'border-[#E2D9C8] bg-white'
+                            }`}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="text-xs font-bold text-[#465147]">
-                                {reply.channel === 'EMAIL'
-                                  ? 'رد عبر البريد الإلكتروني'
-                                  : 'رد عبر واتساب'}
+                                {replyTitle}
                               </span>
 
                               <span
@@ -833,62 +913,71 @@ export const AdminCustomersTab: React.FC = () => {
 
                             {reply.sent_at && (
                               <p className="text-[10px] text-emerald-700">
-                                تاريخ تأكيد الإرسال:{' '}
+                                تاريخ الإرسال:{' '}
                                 {formatDubaiDateTime(reply.sent_at)}
                               </p>
                             )}
 
-                            {reply.delivery_status === 'PENDING' && (
-                              <div className="flex flex-wrap gap-2 border-t border-[#E8E1D6] pt-3">
-                                {replyLink ? (
-                                  <a
-                                    href={replyLink}
-                                    target={
-                                      reply.channel === 'WHATSAPP'
-                                        ? '_blank'
-                                        : undefined
+                            {reply.delivery_status === 'PENDING' &&
+                              reply.sender_role === 'ADMIN' &&
+                              reply.channel !== 'IN_APP' && (
+                                <div className="flex flex-wrap gap-2 border-t border-[#E8E1D6] pt-3">
+                                  {replyLink ? (
+                                    <a
+                                      href={replyLink}
+                                      target={
+                                        reply.channel === 'WHATSAPP'
+                                          ? '_blank'
+                                          : undefined
+                                      }
+                                      rel={
+                                        reply.channel === 'WHATSAPP'
+                                          ? 'noopener noreferrer'
+                                          : undefined
+                                      }
+                                      className={`${buttonClass} border-[#D5DCCF] bg-[#EEF2EA] text-[#405343]`}
+                                    >
+                                      {reply.channel === 'EMAIL' ? (
+                                        <Mail className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <MessageCircle className="h-3.5 w-3.5" />
+                                      )}
+
+                                      {reply.channel === 'EMAIL'
+                                        ? 'فتح برنامج البريد'
+                                        : 'فتح واتساب'}
+                                    </a>
+                                  ) : (
+                                    <p className="text-xs text-red-700">
+                                      لا تتوفر بيانات اتصال صالحة لهذا الرد.
+                                    </p>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void confirmReplySent(reply)
                                     }
-                                    rel={
-                                      reply.channel === 'WHATSAPP'
-                                        ? 'noopener noreferrer'
-                                        : undefined
-                                    }
-                                    className={`${buttonClass} border-[#D5DCCF] bg-[#EEF2EA] text-[#405343]`}
+                                    className={`${buttonClass} border-emerald-200 text-emerald-800`}
                                   >
-                                    {reply.channel === 'EMAIL' ? (
-                                      <Mail className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <MessageCircle className="h-3.5 w-3.5" />
-                                    )}
+                                    <Check className="h-3.5 w-3.5" />
+                                    تأكيد الإرسال
+                                  </button>
+                                </div>
+                              )}
 
-                                    {reply.channel === 'EMAIL'
-                                      ? 'فتح برنامج البريد'
-                                      : 'فتح واتساب'}
-                                  </a>
-                                ) : (
-                                  <p className="text-xs text-red-700">
-                                    لا تتوفر بيانات اتصال صالحة لهذا الرد.
-                                  </p>
-                                )}
-
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void confirmReplySent(reply)}
-                                  className={`${buttonClass} border-emerald-200 text-emerald-800`}
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  تأكيد الإرسال
-                                </button>
-                              </div>
-                            )}
-
-                            {reply.delivery_status === 'SENT' ||
-                            reply.delivery_status === 'MANUAL' ? (
+                            {(reply.channel === 'IN_APP' ||
+                              reply.delivery_status === 'SENT' ||
+                              reply.delivery_status === 'MANUAL') && (
                               <p className="border-t border-[#E8E1D6] pt-3 text-[11px] text-[#646D65]">
-                                تم تسجيل هذا الرد في سجل المراسلات.
+                                {reply.sender_role === 'CUSTOMER'
+                                  ? 'هذه رسالة واردة من العميل داخل المتجر.'
+                                  : reply.channel === 'IN_APP'
+                                    ? 'وصل هذا الرد إلى حساب العميل داخل المتجر.'
+                                    : 'تم تسجيل هذا الرد في سجل المراسلات.'}
                               </p>
-                            ) : null}
+                            )}
                           </div>
                         );
                       })
@@ -918,16 +1007,28 @@ export const AdminCustomersTab: React.FC = () => {
                         }
                         className="w-full rounded-xl border border-[#E2D9C8] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#71836E]"
                       >
+                        {selectedMessage.customer_user_id && (
+                          <option value="IN_APP">
+                            داخل المتجر — يظهر للعميل في حسابه
+                          </option>
+                        )}
+
                         <option value="EMAIL">
                           البريد الإلكتروني
                         </option>
+
                         <option value="WHATSAPP">
                           واتساب (يدوي)
                         </option>
                       </select>
                     </div>
 
-                    {replyChannel === 'EMAIL' ? (
+                    {replyChannel === 'IN_APP' ? (
+                      <p className="text-[11px] text-emerald-800">
+                        سيصل الرد إلى صندوق مراسلات العميل داخل حسابه، وسيُحفظ
+                        في سجل المحادثة مباشرة دون بريد إلكتروني أو واتساب.
+                      </p>
+                    ) : replyChannel === 'EMAIL' ? (
                       <p className="text-[11px] text-[#646D65]">
                         سيتم حفظ الرد وتجهيز رسالة عبر برنامج البريد. لا يوجد
                         إرسال تلقائي للبريد حاليًا.
@@ -961,12 +1062,16 @@ export const AdminCustomersTab: React.FC = () => {
                           !replyDraft.trim() ||
                           (replyChannel === 'EMAIL' && !selectedMessage.email) ||
                           (replyChannel === 'WHATSAPP' &&
-                            !getWhatsAppNumber(selectedMessage.phone))
+                            !getWhatsAppNumber(selectedMessage.phone)) ||
+                          (replyChannel === 'IN_APP' &&
+                            !selectedMessage.customer_user_id)
                         }
                         className="inline-flex items-center gap-2 rounded-xl bg-[#2F3B31] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#405343] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Send className="h-4 w-4" />
-                        حفظ وتجهيز الرد
+                        {replyChannel === 'IN_APP'
+                          ? 'إرسال الرد للعميل'
+                          : 'حفظ وتجهيز الرد'}
                       </button>
                     </div>
                   </div>
