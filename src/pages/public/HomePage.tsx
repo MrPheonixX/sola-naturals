@@ -158,7 +158,7 @@ export const HomePage: React.FC = () => {
 
       {/* Hero Section */}
 
-      <section className="home-hero relative overflow-hidden border-b border-[#E2D9C8] bg-[#EFE9DF]/65">
+      <section className="home-hero relative overflow-hidden border-b border-[#E2D9C8]">
         <div className="sola-container grid items-center gap-10 py-14 md:grid-cols-12 md:py-20">
           <div className="md:col-span-7">
             <span className="home-hero-badge inline-flex items-center gap-2 rounded-full border border-[#5F7464]/30 bg-[#FAF7F2] px-4 py-1.5 text-xs font-semibold text-[#4A5D4E]">
