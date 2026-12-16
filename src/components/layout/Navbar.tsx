@@ -1,14 +1,38 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Leaf, Menu, Search, ShieldCheck, ShoppingBag, User, X } from 'lucide-react';
+import {
+  Leaf,
+  Menu,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  User,
+  X,
+  Sun,
+  Moon,
+  Monitor,
+  ChevronDown,
+} from 'lucide-react';
+
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { useStoreSettings } from '../../contexts/StoreSettingsContext';
 import { NotificationBell } from './NotificationBell';
+import { useTheme, type ThemeMode } from '../../contexts/ThemeContext';
 export const Navbar: React.FC = () => {
   const { settings } = useStoreSettings();
   const { totalItems } = useCart();
   const { user, adminRole } = useAuth();
+  const { theme, setTheme } = useTheme();
+
+const themeIcon =
+  theme === 'light' ? (
+    <Sun className="h-4 w-4" />
+  ) : theme === 'dark' ? (
+    <Moon className="h-4 w-4" />
+  ) : (
+    <Monitor className="h-4 w-4" />
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
@@ -99,6 +123,26 @@ export const Navbar: React.FC = () => {
               <span className="hidden sm:inline">لوحة الإدارة</span>
             </Link>
           )}
+          <label className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E2D9C8] bg-[#FAF7F2] text-[#2F3B31] sm:w-[116px]">
+  <span className="pointer-events-none absolute inset-0 flex items-center justify-center sm:right-2.5 sm:inset-auto sm:justify-start">
+    {themeIcon}
+  </span>
+
+  <select
+    value={theme}
+    onChange={(event) =>
+      setTheme(event.target.value as ThemeMode)
+    }
+    aria-label="اختيار مظهر الموقع"
+    className="relative z-10 h-full w-full cursor-pointer appearance-none rounded-xl bg-transparent text-[0px] text-transparent outline-none sm:pr-8 sm:pl-6 sm:text-xs sm:text-[#232B24]"
+  >
+    <option value="light">فاتح</option>
+    <option value="dark">داكن</option>
+    <option value="system">تلقائي</option>
+  </select>
+
+  <ChevronDown className="pointer-events-none absolute left-2 hidden h-3.5 w-3.5 sm:block" />
+</label>
           <NotificationBell />
           <Link
             to={user ? '/account' : '/login'}
