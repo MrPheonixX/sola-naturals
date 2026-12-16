@@ -9,6 +9,7 @@ import { formatDubaiDateTime } from '../../lib/uae';
 
 interface ContactMessage {
   id: string;
+  customer_user_id: string | null;
   name: string;
   email: string;
   phone: string | null;
@@ -39,7 +40,9 @@ const statusLabels: Record<ContactMessage['status'], string> = {
 };
 
 export const CustomerMessagesTab: React.FC = () => {
-  const { user, profile } = useAuth();
+  const { user, profile, adminRole } = useAuth();
+
+  const isAdmin = adminRole === 'OWNER' || adminRole === 'ADMIN';
 
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [replies, setReplies] = useState<ContactReply[]>([]);
@@ -66,11 +69,19 @@ export const CustomerMessagesTab: React.FC = () => {
     try {
       const supabase = getSupabaseClient();
 
-      const { data: messageData, error: messageError } = await (supabase as any)
+      // الإدارة ترى جميع الرسائل المشتركة.
+      // العميل يرى الرسائل المرتبطة بحسابه فقط.
+      let messageQuery = (supabase as any)
         .from('contact_messages')
         .select('*')
-        .eq('customer_user_id', user.id)
         .order('created_at', { ascending: false });
+
+      if (!isAdmin) {
+        messageQuery = messageQuery.eq('customer_user_id', user.id);
+      }
+
+      const { data: messageData, error: messageError } =
+        await messageQuery;
 
       if (messageError) throw messageError;
 
@@ -86,12 +97,20 @@ export const CustomerMessagesTab: React.FC = () => {
         return;
       }
 
-      const { data: replyData, error: replyError } = await (supabase as any)
+      // الإدارة ترى جميع أنواع الردود.
+      // العميل يرى المحادثات الداخلية فقط.
+      let replyQuery = (supabase as any)
         .from('contact_message_replies')
         .select('*')
-        .eq('channel', 'IN_APP')
         .in('contact_message_id', messageIds)
         .order('created_at', { ascending: true });
+
+      if (!isAdmin) {
+        replyQuery = replyQuery.eq('channel', 'IN_APP');
+      }
+
+      const { data: replyData, error: replyError } =
+        await replyQuery;
 
       if (replyError) throw replyError;
 
@@ -101,7 +120,7 @@ export const CustomerMessagesTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isAdmin]);
 
   useEffect(() => {
     void loadMessages();
@@ -131,7 +150,7 @@ export const CustomerMessagesTab: React.FC = () => {
   const handleCreateMessage = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!user) return;
+    if (!user || isAdmin) return;
 
     setError(null);
     setSuccess(null);
@@ -190,7 +209,7 @@ export const CustomerMessagesTab: React.FC = () => {
   const handleSendReply = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    if (!user || !selectedMessage) return;
+    if (!user || !selectedMessage || isAdmin) return;
 
     const content = replyDraft.trim();
 
@@ -233,23 +252,28 @@ export const CustomerMessagesTab: React.FC = () => {
   };
 
   if (loading) {
-    return <Spinner label="جارٍ تحميل رسائلك..." />;
+    return (
+      <Spinner
+        label={isAdmin ? 'جارٍ تحميل صندوق الإدارة...' : 'جارٍ تحميل رسائلك...'}
+      />
+    );
   }
 
   return (
     <section className="space-y-5">
-
       {error && <Alert tone="error">{error}</Alert>}
       {success && <Alert tone="success">{success}</Alert>}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-[#232B24]">
-            رسائلي ومحادثاتي
+            {isAdmin ? 'صندوق الإدارة المشترك' : 'رسائلي ومحادثاتي'}
           </h2>
 
           <p className="mt-1 text-xs text-[#646D65]">
-            تواصل مباشرة مع فريق Sola Naturals وتابع ردود الإدارة.
+            {isAdmin
+              ? 'يعرض جميع رسائل التواصل والردود المشتركة بين حسابات الإدارة.'
+              : 'تواصل مباشرة مع فريق Sola Naturals وتابع ردود الإدارة.'}
           </p>
         </div>
 
@@ -264,36 +288,41 @@ export const CustomerMessagesTab: React.FC = () => {
             تحديث
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedMessageId(null);
-              setShowCompose(true);
-              setError(null);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2F3B31] px-4 py-2 text-xs font-semibold text-white"
-          >
-            <Plus className="h-4 w-4" />
-            رسالة جديدة
-          </button>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedMessageId(null);
+                setShowCompose(true);
+                setError(null);
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2F3B31] px-4 py-2 text-xs font-semibold text-white"
+            >
+              <Plus className="h-4 w-4" />
+              رسالة جديدة
+            </button>
+          )}
         </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-
-        {/* Conversation list */}
-
         <aside className="space-y-3 lg:col-span-4">
-
           {messages.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#D5CCBB] bg-[#FAF7F2] p-6 text-center text-sm text-[#646D65]">
-              لا توجد لديك محادثات حتى الآن.
+              {isAdmin
+                ? 'لا توجد رسائل واردة حتى الآن.'
+                : 'لا توجد لديك محادثات حتى الآن.'}
             </div>
           ) : (
             messages.map((item) => {
-              const lastReply = replies
-                .filter((reply) => reply.contact_message_id === item.id)
-                .at(-1);
+              const messageReplies = replies.filter(
+                (reply) => reply.contact_message_id === item.id,
+              );
+
+              const lastReply =
+                messageReplies.length > 0
+                  ? messageReplies[messageReplies.length - 1]
+                  : null;
 
               return (
                 <button
@@ -321,6 +350,12 @@ export const CustomerMessagesTab: React.FC = () => {
                     </span>
                   </div>
 
+                  {isAdmin && (
+                    <p className="mt-2 text-[11px] font-semibold text-[#526B53]">
+                      {item.name} • {item.email}
+                    </p>
+                  )}
+
                   <p className="mt-2 line-clamp-2 text-xs leading-6 text-[#646D65]">
                     {lastReply?.reply ?? item.message}
                   </p>
@@ -330,8 +365,12 @@ export const CustomerMessagesTab: React.FC = () => {
                       {lastReply?.sender_role === 'ADMIN'
                         ? 'آخر رد: الإدارة'
                         : lastReply?.sender_role === 'CUSTOMER'
-                          ? 'آخر رد: أنت'
-                          : 'رسالة جديدة'}
+                          ? isAdmin
+                            ? 'آخر رد: العميل'
+                            : 'آخر رد: أنت'
+                          : isAdmin
+                            ? 'رسالة واردة'
+                            : 'رسالة جديدة'}
                     </span>
 
                     <span>{formatDubaiDateTime(item.created_at)}</span>
@@ -340,14 +379,10 @@ export const CustomerMessagesTab: React.FC = () => {
               );
             })
           )}
-
         </aside>
 
-        {/* Conversation content */}
-
         <div className="min-w-0 lg:col-span-8">
-
-          {showCompose ? (
+          {!isAdmin && showCompose ? (
             <form
               onSubmit={handleCreateMessage}
               className="space-y-4 rounded-2xl border border-[#E2D9C8] bg-[#FAF7F2] p-5"
@@ -410,11 +445,26 @@ export const CustomerMessagesTab: React.FC = () => {
             </form>
           ) : selectedMessage ? (
             <div className="space-y-4 rounded-2xl border border-[#E2D9C8] bg-[#FAF7F2] p-5">
-
               <div className="border-b border-[#E2D9C8] pb-4">
                 <h3 className="text-lg font-bold text-[#232B24]">
                   {selectedMessage.subject}
                 </h3>
+
+                {isAdmin && (
+                  <div className="mt-2 space-y-1 text-xs text-[#646D65]">
+                    <p>الاسم: {selectedMessage.name}</p>
+                    <p>البريد الإلكتروني: {selectedMessage.email}</p>
+                    {selectedMessage.phone && (
+                      <p>الهاتف: {selectedMessage.phone}</p>
+                    )}
+                    <p>
+                      مصدر الرسالة:{' '}
+                      {selectedMessage.customer_user_id
+                        ? 'حساب عميل مسجل'
+                        : 'نموذج التواصل العام'}
+                    </p>
+                  </div>
+                )}
 
                 <p className="mt-2 text-xs text-[#646D65]">
                   {statusLabels[selectedMessage.status]}
@@ -423,11 +473,9 @@ export const CustomerMessagesTab: React.FC = () => {
                 </p>
               </div>
 
-              {/* Original message */}
-
               <div className="max-w-[90%] rounded-2xl rounded-br-sm border border-[#E2D9C8] bg-white p-4">
                 <p className="mb-2 text-[11px] font-bold text-[#526B53]">
-                  رسالتك
+                  {isAdmin ? 'الرسالة الأصلية' : 'رسالتك'}
                 </p>
 
                 <p className="whitespace-pre-wrap text-sm leading-7 text-[#465147]">
@@ -435,90 +483,103 @@ export const CustomerMessagesTab: React.FC = () => {
                 </p>
               </div>
 
-              {/* Replies */}
-
               <div className="space-y-4">
-                {selectedReplies.map((reply) => (
-                  <div
-                    key={reply.id}
-                    className={`flex ${
-                      reply.sender_role === 'ADMIN'
-                        ? 'justify-start'
-                        : 'justify-end'
-                    }`}
-                  >
+                {selectedReplies.map((reply) => {
+                  const isAdminReply = reply.sender_role === 'ADMIN';
+
+                  return (
                     <div
-                      className={`max-w-[90%] rounded-2xl border p-4 ${
-                        reply.sender_role === 'ADMIN'
-                          ? 'rounded-br-sm border-[#D5DCCF] bg-[#EEF2EA]'
-                          : 'rounded-bl-sm border-[#E2D9C8] bg-white'
+                      key={reply.id}
+                      className={`flex ${
+                        isAdminReply ? 'justify-start' : 'justify-end'
                       }`}
                     >
-                      <div className="mb-2 flex items-center gap-2 text-[11px] font-bold text-[#526B53]">
-                        {reply.sender_role === 'ADMIN' ? (
-                          <>
-                            <MessageCircle className="h-3.5 w-3.5" />
-                            فريق Sola Naturals
-                          </>
-                        ) : (
-                          <>
-                            <Mail className="h-3.5 w-3.5" />
-                            أنت
-                          </>
+                      <div
+                        className={`max-w-[90%] rounded-2xl border p-4 ${
+                          isAdminReply
+                            ? 'rounded-br-sm border-[#D5DCCF] bg-[#EEF2EA]'
+                            : 'rounded-bl-sm border-[#E2D9C8] bg-white'
+                        }`}
+                      >
+                        <div className="mb-2 flex items-center gap-2 text-[11px] font-bold text-[#526B53]">
+                          {isAdminReply ? (
+                            <>
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              فريق Sola Naturals
+                            </>
+                          ) : (
+                            <>
+                              <Mail className="h-3.5 w-3.5" />
+                              {isAdmin ? 'العميل' : 'أنت'}
+                            </>
+                          )}
+                        </div>
+
+                        <p className="whitespace-pre-wrap text-sm leading-7 text-[#465147]">
+                          {reply.reply}
+                        </p>
+
+                        {isAdmin && (
+                          <p className="mt-2 text-[10px] text-[#646D65]">
+                            {reply.channel === 'IN_APP'
+                              ? 'داخل المتجر'
+                              : reply.channel === 'EMAIL'
+                                ? 'البريد الإلكتروني'
+                                : 'واتساب'}
+                          </p>
                         )}
+
+                        <p className="mt-2 text-[10px] text-[#858B84]">
+                          {formatDubaiDateTime(reply.created_at)}
+                        </p>
                       </div>
-
-                      <p className="whitespace-pre-wrap text-sm leading-7 text-[#465147]">
-                        {reply.reply}
-                      </p>
-
-                      <p className="mt-2 text-[10px] text-[#858B84]">
-                        {formatDubaiDateTime(reply.created_at)}
-                      </p>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
-              {/* Reply form */}
+              {!isAdmin ? (
+                <form
+                  onSubmit={handleSendReply}
+                  className="space-y-3 border-t border-[#E2D9C8] pt-5"
+                >
+                  <label className="block text-sm font-bold text-[#232B24]">
+                    اكتب ردك
+                  </label>
 
-              <form
-                onSubmit={handleSendReply}
-                className="space-y-3 border-t border-[#E2D9C8] pt-5"
-              >
-                <label className="block text-sm font-bold text-[#232B24]">
-                  اكتب ردك
-                </label>
+                  <textarea
+                    required
+                    maxLength={5000}
+                    rows={4}
+                    value={replyDraft}
+                    onChange={(event) => setReplyDraft(event.target.value)}
+                    placeholder="اكتب رسالتك..."
+                    className="w-full rounded-xl border border-[#E2D9C8] bg-white p-3 text-sm leading-7"
+                  />
 
-                <textarea
-                  required
-                  maxLength={5000}
-                  rows={4}
-                  value={replyDraft}
-                  onChange={(event) => setReplyDraft(event.target.value)}
-                  placeholder="اكتب رسالتك..."
-                  className="w-full rounded-xl border border-[#E2D9C8] bg-white p-3 text-sm leading-7"
-                />
-
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={busy || !replyDraft.trim()}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#2F3B31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
-                  >
-                    <Send className="h-4 w-4" />
-                    إرسال الرد
-                  </button>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={busy || !replyDraft.trim()}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#2F3B31] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      <Send className="h-4 w-4" />
+                      إرسال الرد
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="border-t border-[#E2D9C8] pt-4 text-xs leading-6 text-[#646D65]">
+                  لكتابة رد على هذه الرسالة، استخدم تبويب العملاء والرسائل في لوحة الإدارة.
+                  الردود المسجلة هناك ستظهر في هذا الصندوق المشترك لدى حسابَي الإدارة.
                 </div>
-              </form>
-
+              )}
             </div>
           ) : (
             <div className="flex min-h-64 items-center justify-center rounded-2xl border border-dashed border-[#D5CCBB] bg-[#FAF7F2]/50 p-8 text-center text-sm text-[#646D65]">
-              اختر محادثة من القائمة أو أنشئ رسالة جديدة.
+              اختر محادثة من القائمة لعرض تفاصيلها.
             </div>
           )}
-
         </div>
       </div>
     </section>
